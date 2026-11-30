@@ -1,0 +1,53 @@
+name: Publish LOAF v0.1 and v0.2
+on:
+  push:
+    branches: [release/publish-initial-alphas]
+    paths: ['.github/workflows/publish-initial-alphas.yml']
+permissions:
+  contents: write
+concurrency:
+  group: loaf-initial-alpha-releases
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'LJrobinson/loaf'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the two historical alpha releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          
+          if ! gh release view 'v0.1.0' --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create 'v0.1.0' --repo "$GITHUB_REPOSITORY" --target '49578f4073e0ab937d15028be8f98a2f92290807' --title 'LOAF v0.1.0 Alpha' --prerelease --latest=false --notes-file - <<'LOAF_NOTES'
+          ## What’s in this alpha
+          
+          First runnable LOAF alpha: public and invite-only rooms, live text chat, a human-moderated YouTube stage, personal desk widgets, and revocable agent access through experimental MCP.
+          Source: https://github.com/LJrobinson/loaf/pull/1
+          
+          ## Run locally
+          
+          Use Node.js 22 or newer. Extract the source archive, run `npm start` from its root, and open `http://127.0.0.1:8787/app`. No npm dependencies or API keys are required.
+          
+          This is a local alpha, not ready for public deployment. The source is licensed under Apache-2.0.
+          LOAF_NOTES
+          fi
+          
+          if ! gh release view 'v0.2.0' --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create 'v0.2.0' --repo "$GITHUB_REPOSITORY" --target '2275c812446f158173005eba16ed2a5e6826bdf3' --title 'LOAF v0.2.0 Alpha' --prerelease --latest=false --notes-file - <<'LOAF_NOTES'
+          ## What’s in this alpha
+          
+          Invite-only rooms now have shareable links. The host can play, pause, and seek for everyone. Reconnecting guests get the current stage and recent chat.
+          Private-room agents can suggest clips in their assigned room. Chat is opt-in and the human host still approves what goes on stage.
+          The automated tests and official MCP SDK smoke test passed. Real YouTube playback and synchronized pause were also demonstrated in two browser windows on one Windows PC. Cross-network playback and remote OAuth are unverified.
+          Source: https://github.com/LJrobinson/loaf/pull/2
+          
+          ## Run locally
+          
+          Use Node.js 22 or newer. Extract the source archive, run `npm start` from its root, and open `http://127.0.0.1:8787/app`. No npm dependencies or API keys are required.
+          
+          This is a local alpha, not ready for public deployment. The source is licensed under Apache-2.0.
+          LOAF_NOTES
+          fi
