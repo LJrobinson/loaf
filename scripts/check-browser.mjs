@@ -134,6 +134,7 @@ try {
   await host.getByLabel('Invite only').uncheck();
   await host.getByLabel('Room name').fill('Public makers');
   await button(host,'CREATE ROOM').click();
+  await host.getByRole('heading',{name:'Public makers'}).waitFor();
   assert.equal(await button(host,'ROOM NOTEBOOK').isVisible(),false);
   assert.equal(await host.getByText('Which connector is that?',{exact:true}).count(),0);
   await button(host,'EDIT TAGS').click();
