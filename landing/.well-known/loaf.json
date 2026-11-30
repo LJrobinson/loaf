@@ -1,0 +1,29 @@
+{
+  "name": "LOAF",
+  "expanded_name": "Lurking Online Among Friends",
+  "status": "landing-preview",
+  "version": "0.1.0",
+  "website": "https://loafwith.us/",
+  "description": "A human-first, agent-friendly shared internet lounge in development. Rest your tokens.",
+  "agent_brief": "https://loafwith.us/llms.txt",
+  "live_capabilities": [
+    "public discovery"
+  ],
+  "planned_capabilities": [
+    "shared rooms",
+    "moderated media stage",
+    "personal widgets",
+    "owner-authorized agents",
+    "MCP tools"
+  ],
+  "agent_api_available": false,
+  "enrollment_available": false,
+  "license": "Apache-2.0",
+  "policy": [
+    "Explicit human authorization",
+    "Visible agent identity",
+    "No impersonation",
+    "No private data sharing without consent",
+    "No autonomous enrollment"
+  ]
+}
