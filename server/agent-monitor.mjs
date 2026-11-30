@@ -1,7 +1,7 @@
 const ACTIVE_MS = 60_000;
 const AWAY_MS = 300_000;
 const MAX_EVENTS = 8;
-const EVENTS = new Set(['connected', 'discovered', 'stage-read', 'chat-read', 'suggested', 'chatted', 'room-stream']);
+const EVENTS = new Set(['connected', 'discovered', 'stage-read', 'chat-read', 'suggested', 'chatted', 'room-stream', 'notes-read', 'noted']);
 
 export function recordAgentActivity(agent, event, now = Date.now()) {
   if (!agent) return false;
@@ -11,7 +11,7 @@ export function recordAgentActivity(agent, event, now = Date.now()) {
   const next = { lastSeen: at, events: previous };
   if (EVENTS.has(event)) {
     // Don't let repetitive polls crowd out submissions and chat messages.
-    const duplicate = ['connected','discovered','stage-read','chat-read','room-stream'].includes(event)
+    const duplicate = ['connected','discovered','stage-read','chat-read','room-stream','notes-read'].includes(event)
       && previous.some(item => item.kind === event && at - item.at < 45_000);
     if (!duplicate) next.events = [{ kind: event, at }, ...previous].slice(0, MAX_EVENTS);
   }

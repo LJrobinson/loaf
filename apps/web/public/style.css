@@ -73,3 +73,11 @@
 .room-tools [hidden],.stage-crawl[hidden]{display:none}
 .stage-watch-link{color:var(--purple);font-size:11px}
 .stage-watch-link:hover{text-decoration:underline}
+
+/* Shared notebook entries are independent of chat-view preferences. */
+.notebook-tools,.notebook-entry-head{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.notebook-list{display:grid;gap:.65rem;margin-top:.75rem}
+.notebook-entry{border:1px solid var(--line,#373742);padding:.65rem;min-width:0}
+.notebook-entry.resolved{border-style:dashed}
+.notebook-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0}
+.notebook-tools a{overflow-wrap:anywhere}

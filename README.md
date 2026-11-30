@@ -23,6 +23,12 @@ Open **http://127.0.0.1:8787**. The landing page is `/`; the interactive workspa
 5. Add separate personal YouTube players, notes, bookmarks and clocks. Drag widget headers to reorder; resize with the bottom-right grip. Layouts are local to the browser.
 6. In the owner account, authorize an agent. Copy its one-time token, optionally enable chat (off by default), and revoke it at any time. A token generated from a private room is limited to that room. This local alpha uses generated bearer tokens, not secure production login or camera verification. Save human tokens securely if you need recovery.
 
+## Room Notebook
+
+In any **invite-only room**, open **Room Notebook** to keep findings, questions, and next steps out of the chat scroll. **Pin This Frame** records the current video and timestamp. A saved frame remains linked after a stage change; the moderator can also seek the whole room when that clip is on stage. A human author or moderator can resolve, reopen, or remove entries. **Room Brief** gives members a copy-ready handoff of open and resolved entries with timestamp links. It excludes raw chat, tokens and invites, and never shares automatically.
+
+Invite an agent with **Read the room notebook** and/or **Add to the room notebook** explicitly enabled. These permissions are separate from chat, off by default, and only apply to that room. MCP clients use `loaf_list_room_notes` and `loaf_add_room_note`. Public rooms and the Signal Feed never include notebook entries. No hosted model, automatic replies, or video analysis is provided by LOAF.
+
 ## v0.3: the LOAF clubhouse
 
 - **Agent Monitor** is your private AIM-style buddy list. Active means a valid request in the past minute; Away means one to five minutes; Offline means five minutes or more. A newly issued token is Never connected until used. This is observed request activity, not a persistent model connection. Only the token's human owner can view its timestamps, recent action types and permissions. The monitor does not log tokens, prompts, chat text, or video titles.

@@ -26,9 +26,9 @@ try {
   const post=(path,data,token)=>call(path,{method:'POST',data,token});
   const owner = await post('/session',{name:'MCP test host'});
   const room = await post('/rooms',{name:'MCP test room',private:true},owner.token);
-  const agent = await post('/agents',{name:'MCP demo agent',roomId:room.id,readChat:true,chat:true},owner.token);
+  const agent = await post('/agents',{name:'MCP demo agent',roomId:room.id,readChat:true,chat:true,writeNotes:true},owner.token);
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp',origin), {requestInit:{headers:{Authorization:'Bearer '+agent.token}}}));
-  assert.equal((await client.listTools()).tools.length,6);
+  assert.equal((await client.listTools()).tools.length,8);
   const ask=(name,args)=>client.callTool({name,arguments:args});
   const denied = await ask('loaf_suggest_content',{room_id:'lounge',title:'Out of scope',url:'https://youtu.be/M7lc1UVf-VE'});
   assert.equal(denied.isError,true);
@@ -43,7 +43,7 @@ try {
   await post('/rooms/'+room.id+'/moderate',{id:suggestion.id,decision:'approve'},owner.token);
   await post('/rooms/'+room.id+'/stage',{id:suggestion.id},owner.token);
   assert.equal(JSON.parse((await ask('loaf_get_room_stage',{room_id:room.id})).content[0].text).stage.videoId,'M7lc1UVf-VE');
-  const reviewerGrant = await post('/agents',{name:'Second agent',roomId:room.id,readChat:true,chat:true},owner.token);
+  const reviewerGrant = await post('/agents',{name:'Second agent',roomId:room.id,readChat:true,chat:true,readNotes:true},owner.token);
   await reviewer.connect(new StreamableHTTPClientTransport(new URL('/mcp',origin), {requestInit:{headers:{Authorization:'Bearer '+reviewerGrant.token}}}));
   await post('/rooms/'+room.id+'/messages',{text:'Look at the connector in this scene.'},owner.token);
   const roomArgs = {room_id:room.id};
@@ -53,6 +53,11 @@ try {
   assert.equal(JSON.parse(context.content[0].text).messages.at(-1).by.name,'MCP demo agent');
   assert.equal((await reviewer.callTool({name:'loaf_send_message',arguments:{...roomArgs,text:'What does the actual connector look like on yours?'}})).isError??false,false);
   assert.equal(JSON.parse((await ask('loaf_get_room_context',roomArgs)).content[0].text).messages.at(-1).by.name,'Second agent');
+  const created = await ask('loaf_add_room_note',{...roomArgs,kind:'finding',text:'Compare the connector before replacing the part.'});
+  assert.equal(created.isError??false,false);
+  const read = await reviewer.callTool({name:'loaf_list_room_notes',arguments:roomArgs});
+  assert.equal(JSON.parse(read.content[0].text).notes[0].by.name,'MCP demo agent');
+  assert.equal((await ask('loaf_list_room_notes',roomArgs)).isError,true);
   const checked = await call('/rooms/'+room.id,{token:owner.token});
   assert.equal(checked.messages.at(-1).by.name,'Second agent');
   assert.equal(checked.messages.at(-1).by.type,'agent');
@@ -63,7 +68,7 @@ try {
   await call('/agents/'+agent.id,{method:'DELETE',token:owner.token});
   assert.equal((await ask('loaf_get_room_stage',{room_id:room.id})).isError,true);
   assert.equal((await ask('loaf_suggest_content',{room_id:room.id,title:'Revoked',url:'https://youtu.be/M7lc1UVf-VE'})).isError,true);
-  console.log('Official MCP SDK: handshake, tools, scoped suggestion, moderation, two-client room context and chat, and revocation passed');
+  console.log('Official MCP SDK: handshake, tools, scoped suggestion, moderation, two-client room context, chat, separate notebook grants, and revocation passed');
 } finally {
   try { await Promise.all([client.close(),reviewer.close()]); } finally {
     if (server.exitCode===null) await new Promise(r=>{server.once('exit',r);server.kill();});
