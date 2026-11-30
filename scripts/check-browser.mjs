@@ -94,6 +94,24 @@ try {
   await guest.getByRole('combobox',{name:'Chat view'}).selectOption('off');
   assert.equal(await guest.locator('[data-widget-type=chat]').isVisible(),false);
   assert.equal(await host.locator('[data-widget-type=chat]').isVisible(),true);
+  await button(host,'PIN THIS FRAME').click();
+  await host.getByLabel('Entry type').selectOption('question');
+  await host.getByRole('textbox',{name:'Note',exact:true}).fill('Which connector is that?');
+  await button(host,'SAVE NOTE').click();
+  await button(host,'ROOM NOTEBOOK').click();
+  await button(guest,'ROOM NOTEBOOK').click();
+  await guest.getByText('Which connector is that?',{exact:true}).waitFor();
+  assert.match(await guest.locator('.notebook-entry a').getAttribute('href'),/t=4[5-9]/);
+  await button(host,'RESOLVE').click();
+  await guest.locator('.notebook-entry').getByText('RESOLVED',{exact:true}).waitFor();
+  await button(host,'REOPEN').click();
+  await guest.locator('.notebook-entry').getByText('RESOLVED',{exact:true}).waitFor({state:'hidden'});
+  await button(guest,'ROOM BRIEF').click();
+  const brief=await guest.getByRole('textbox',{name:'Room brief',exact:true}).inputValue();
+  assert.match(brief,/Which connector is that/);
+  assert.match(brief,/t=4[5-9]/);
+  assert.doesNotMatch(brief,/Welcome back!/);
+  await button(guest,'CLOSE').click();
   await button(host,'Like clip').click();
   await host.waitForFunction(()=>document.querySelector('[aria-label="Like clip"]')?.getAttribute('aria-pressed')==='true');
   await button(guest,'Dislike clip').click();
@@ -116,6 +134,8 @@ try {
   await host.getByLabel('Invite only').uncheck();
   await host.getByLabel('Room name').fill('Public makers');
   await button(host,'CREATE ROOM').click();
+  assert.equal(await button(host,'ROOM NOTEBOOK').isVisible(),false);
+  assert.equal(await host.getByText('Which connector is that?',{exact:true}).count(),0);
   await button(host,'EDIT TAGS').click();
   await host.getByLabel('Topics').fill('makers, robots');
   await button(host,'SAVE TAGS').click();
@@ -124,7 +144,7 @@ try {
   await host.locator('.signal-list').getByText('Public makers',{exact:true}).waitFor();
   assert.equal(await host.locator('.signal-list').getByText('Race night',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);
-  console.log('Two Chromium profiles: invite link, moderation, play/pause/seek, chat, reconnect, reactions, Agent Monitor and public discovery passed (mock YouTube player).');
+  console.log('Two Chromium profiles: invite link, moderation, play/pause/seek, chat, reconnect, reactions, Agent Monitor, shared frame notes and public discovery passed (mock YouTube player).');
 } finally {
   await browser?.close();
   if(server.exitCode===null)await new Promise(r=>{server.once('exit',r);server.kill();});

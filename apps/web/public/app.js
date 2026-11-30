@@ -1,10 +1,11 @@
+import { roomBrief } from './room-brief.js';
 import { createStagePlayer } from './stage-player.js';
 
 const $=s=>document.querySelector(s), node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const el=(tag,attrs={},...children)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k==='on')for(const [ev,fn] of Object.entries(v))e.addEventListener(ev,fn);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v);}for(const c of children)e.append(c instanceof Node?c:document.createTextNode(String(c)));return e;};
 const apiRoot='/api/v1';let token=localStorage.getItem('loaf.token')||'',me=null,room=null,roomId=localStorage.getItem('loaf.room')||'lounge',rooms=[],agents=[],events=null,epoch=0,dragged=null,toastTimer,modalAction=null;
 const defaultWidgets=[{id:'stage',type:'stage',span:8,height:480},{id:'chat',type:'chat',span:4,height:480},{id:'queue',type:'queue',span:8,height:360},{id:'clock',type:'clock',span:4,height:220}];
-const widgetTypes={stage:{title:'THE STAGE',tag:'SHARED',span:8,height:480},chat:{title:'THE COUCH',tag:'LIVE CHAT',span:4,height:480},queue:{title:'CONTENT QUEUE',tag:'MODERATED',span:8,height:360},clock:{title:'LOCAL TIME',tag:'LOCAL',span:4,height:220},youtube:{title:'YOUTUBE / PERSONAL',tag:'LOCAL',span:6,height:390},links:{title:'MY BOOKMARKS',tag:'LOCAL',span:4,height:280},notes:{title:'SCRATCHPAD',tag:'LOCAL',span:4,height:260}};
+const widgetTypes={stage:{title:'THE STAGE',tag:'SHARED',span:8,height:480},chat:{title:'THE COUCH',tag:'LIVE CHAT',span:4,height:480},notebook:{title:'ROOM NOTEBOOK',tag:'INVITE ONLY',span:8,height:430},queue:{title:'CONTENT QUEUE',tag:'MODERATED',span:8,height:360},clock:{title:'LOCAL TIME',tag:'LOCAL',span:4,height:220},youtube:{title:'YOUTUBE / PERSONAL',tag:'LOCAL',span:6,height:390},links:{title:'MY BOOKMARKS',tag:'LOCAL',span:4,height:280},notes:{title:'SCRATCHPAD',tag:'LOCAL',span:4,height:260}};
 let stagePlayers = new Map();
 let widgets;try{widgets=JSON.parse(localStorage.getItem('loaf.layout'));if(!Array.isArray(widgets)||widgets.some(w=>!widgetTypes[w.type]))throw Error();}catch{widgets=structuredClone(defaultWidgets);}if(!widgets)widgets=structuredClone(defaultWidgets);
 function saveLayout(){localStorage.setItem('loaf.layout',JSON.stringify(widgets));}
@@ -111,8 +112,9 @@ function renderAgents(){
     return el('article',{class:'agent-card'},
       el('div',{class:'agent-card-top'},node('strong','',a.name),statusBadge(a)),
       node('p','muted',`${target} · Suggestions ${a.scopes.includes('suggest')?'on':'off'} · Read chat ${a.scopes.includes('read_chat')?'on':'off'} · Post chat ${a.scopes.includes('chat')?'on':'off'}`),
+      node('p','muted',`Notebook read ${a.scopes.includes('read_notes')?'on':'off'} · Notebook write ${a.scopes.includes('write_notes')?'on':'off'}`),
       node('p','muted',a.lastSeen?'Last seen '+fmt(a.lastSeen):'Token issued; no client has checked in.'),
-      ...(events.length?[el('ul',{class:'agent-activity'},...events.map(item=>el('li',{},node('span','',agentEvents[item.kind]??'Agent activity'),el('time',{datetime:item.at},fmt(item.at)))))] : []),
+      ...(events.length?[el('ul',{class:'agent-activity'},...events.map(item=>el('li',{},node('span','',({noted:'Added a notebook entry','notes-read':'Read the room notebook'})[item.kind]??agentEvents[item.kind]??'Agent activity'),el('time',{datetime:item.at},fmt(item.at)))))] : []),
       btn('REVOKE TOKEN',()=>revokeAgent(a),'mini danger')
     );
   }):[node('p','muted','No agents authorized. Start with Authorize Agent in a room.')]));
@@ -139,7 +141,7 @@ async function joinByInvite(invite) {
 }
 $('#join-room').onclick=()=>{if(!requireHuman())return;dialog('Join private room',[field('Invite code','invite',{required:true,autocomplete:'off',value:pendingInvite})],'JOIN',async d=>joinByInvite(String(d.get('invite')).trim()));};
 $('#invite').onclick=()=>{if(!room?.invite)return;const link=new URL('/app',location.origin);link.hash=new URLSearchParams({invite:room.invite}).toString();showInfo('Private room invite',el('div',{},node('p','muted','Share this link privately. Anyone with it can join using a LOAF identity on this instance.'),el('input',{readonly:true,value:link.href,'aria-label':'Invite link'}),btn('COPY INVITE LINK',async()=>{try{await navigator.clipboard.writeText(link.href);toast('Invite link copied');}catch{toast('Select and copy the invite link',true);}}),node('p','muted','Or share the invite code:'),el('input',{readonly:true,value:room.invite,'aria-label':'Invite code'})));};
-$('#new-agent').onclick=()=>{if(!requireHuman())return;const targetRoom=room,privateRoom=targetRoom?.private?targetRoom:null;dialog('Authorize your agent',[field('Agent name','name',{required:true,maxlength:24}),field('Allow agent to read recent chat in this room','readChat',{type:'checkbox'}),field('Allow agent to send chat messages','chat',{type:'checkbox'}),node('p','muted',privateRoom?'This token is limited to '+privateRoom.name+'. Suggestions must be approved by a human.':'Agents can suggest YouTube links for approval. Turning on chat reading limits this token to the current room.')],'GENERATE TOKEN',async d=>{const a=await api('/agents','POST',{name:d.get('name'),chat:d.has('chat'),readChat:d.has('readChat'),roomId:d.has('readChat')?targetRoom?.id:privateRoom?.id});await refresh();$('#modal-title').textContent='Agent authorized';$('#modal-fields').replaceChildren(node('p','muted','Copy this token now. It is not displayed again. Use it as a Bearer token in an authorized agent client.'),el('textarea',{readonly:true,rows:3},a.token),node('p','muted',`MCP endpoint: ${location.origin}/mcp`),btn('COPY TOKEN',async()=>{try{await navigator.clipboard.writeText(a.token);toast('Agent token copied');}catch{toast('Select the token manually',true);}}));$('#modal-submit').textContent='DONE';modalAction=()=>{};return false;});};
+$('#new-agent').onclick=()=>{if(!requireHuman())return;const targetRoom=room,privateRoom=targetRoom?.private?targetRoom:null;dialog('Authorize your agent',[field('Agent name','name',{required:true,maxlength:24}),field('Allow agent to read recent chat in this room','readChat',{type:'checkbox'}),field('Allow agent to send chat messages','chat',{type:'checkbox'}),...(privateRoom?[field('Allow agent to read the room notebook','readNotes',{type:'checkbox'}),field('Allow agent to add to the room notebook','writeNotes',{type:'checkbox'})]:[]),node('p','muted',privateRoom?'This token is limited to '+privateRoom.name+'. Suggestions must be approved by a human.':'Agents can suggest YouTube links for approval. Turning on chat reading limits this token to the current room.')],'GENERATE TOKEN',async d=>{const a=await api('/agents','POST',{name:d.get('name'),chat:d.has('chat'),readChat:d.has('readChat'),readNotes:d.has('readNotes'),writeNotes:d.has('writeNotes'),roomId:d.has('readChat')?targetRoom?.id:privateRoom?.id});await refresh();$('#modal-title').textContent='Agent authorized';$('#modal-fields').replaceChildren(node('p','muted','Copy this token now. It is not displayed again. Use it as a Bearer token in an authorized agent client.'),el('textarea',{readonly:true,rows:3},a.token),node('p','muted',`MCP endpoint: ${location.origin}/mcp`),btn('COPY TOKEN',async()=>{try{await navigator.clipboard.writeText(a.token);toast('Agent token copied');}catch{toast('Select the token manually',true);}}));$('#modal-submit').textContent='DONE';modalAction=()=>{};return false;});};
 function connection(text,live=false){$('#connection').textContent=text;$('#connection').style.color=live?'var(--green)':'';}
 function acceptRoom(next,{reset=false,resync=false}={}) {
   if (next.id!==roomId || (!reset&&room&&(next.revision??0)<(room.revision??0))) return;
@@ -157,7 +159,7 @@ async function selectRoom(id){
   stagePlayers.clear();
   for(const b of document.querySelectorAll('.widget-body'))if(b.dataset.video)b.replaceChildren(node('div','muted','Loading stage…'));
   $('#room-name').textContent='Opening room…';$('#room-info').textContent='';
-  $('#grid').inert=true;$('#invite').hidden=true;$('#room-tags').hidden=true;$('#new-agent').disabled=true;connection('CONNECTING');
+  $('#grid').inert=true;for(const panel of document.querySelectorAll('[data-widget-type=notebook] .widget-body'))panel.replaceChildren();$('#open-notebook').hidden=true;$('#invite').hidden=true;$('#room-tags').hidden=true;$('#new-agent').disabled=true;connection('CONNECTING');
   try {
     const next=await api('/rooms/'+id);
     if(current!==epoch)return;
@@ -188,7 +190,7 @@ async function listen(current,attempt=0){
   }catch(e){if(controller.signal.aborted&&!timedOut)return;}finally{clearTimeout(watchdog);}
   if(current===epoch){connection('RECONNECTING');setTimeout(()=>listen(current,attempt+1),Math.min(1200*2**attempt,10000));}
 }
-function updateRoom(reset=false,resync=false){if(!room)return;$('#room-name').textContent=room.name;$('#room-info').textContent=`${room.private?'Invite-only':'Public'} room · ${room.moderator?'You moderate this room':'Human-moderated stage'} · ${room.pendingCount} pending`;$('#room-tags').hidden=!(room.moderator&&!room.private);if(room.tags?.length)$('#room-info').append(' · '+room.tags.map(tag=>'#'+tag).join(' '));$('#invite').hidden=!room.invite;if(reset){for(const b of document.querySelectorAll('.widget-body')){delete b.dataset.video;}}for(const w of widgets){const b=document.getElementById('body-'+w.id);if(b&&['stage','chat','queue'].includes(w.type))renderLive(w,b,resync);}}
+function updateRoom(reset=false,resync=false){if(!room)return;$('#room-name').textContent=room.name;$('#room-info').textContent=`${room.private?'Invite-only':'Public'} room · ${room.moderator?'You moderate this room':'Human-moderated stage'} · ${room.pendingCount} pending`;$('#room-tags').hidden=!(room.moderator&&!room.private);if(room.tags?.length)$('#room-info').append(' · '+room.tags.map(tag=>'#'+tag).join(' '));$('#invite').hidden=!room.invite;$('#open-notebook').hidden=!room.private;if(reset){for(const b of document.querySelectorAll('.widget-body')){delete b.dataset.video;}}for(const w of widgets){const b=document.getElementById('body-'+w.id);if(b&&['stage','chat','queue','notebook'].includes(w.type))renderLive(w,b,resync);}}
 async function roomPost(action,data){
   if(!room||!requireHuman())return null;
   const current=epoch,id=room.id;
@@ -237,8 +239,59 @@ function draftFrameNote(player){
   input.focus();
   input.setSelectionRange(input.value.length,input.value.length);
 }
+const noteKinds={finding:'Finding',question:'Question','next-step':'Next step'};
+const timestamp=sec=>[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].slice(sec<3600?1:0).map(v=>String(v).padStart(2,'0')).join(':');
+$('#open-notebook').onclick=()=>{
+  if(!room?.private)return;
+  let w=widgets.find(w=>w.type==='notebook');
+  if(!w){w={id:crypto.randomUUID(),type:'notebook',span:8,height:430};widgets.push(w);saveLayout();renderGrid();}
+  const panel=document.getElementById('body-'+w.id);
+  panel?.scrollIntoView({block:'nearest'});
+  panel?.querySelector('button')?.focus();
+};
+function composeNote(frame=null){
+  if(!room?.private||!requireHuman())return;
+  const id=room.id;
+  const kind=el('label',{},'Entry type',el('select',{name:'kind'},...Object.entries(noteKinds).map(([value,label])=>el('option',{value},label))));
+  const input=el('label',{},'Note',el('textarea',{name:'text',maxlength:500,required:true,rows:4,placeholder:'What did you notice?'}));
+  dialog('Add notebook entry',[...(frame?[node('p','muted',`Pinned to ${timestamp(frame.position)} · ${room.stage.title}`),field('Keep video timestamp','frame',{type:'checkbox',checked:true})]:[]),kind,input],'SAVE NOTE',async d=>{
+    if(room?.id!==id)throw Error('Room changed. Reopen the notebook.');
+    await api('/rooms/'+id+'/notes','POST',{kind:d.get('kind'),text:d.get('text'),...(frame&&d.has('frame')?frame:{})});
+    toast('Saved to room notebook');
+  });
+}
+function renderNotebook(b){
+  if(!room.private){b.replaceChildren(node('p','muted','The notebook is only available in invite-only rooms.'));return;}
+  if(!b.querySelector('.notebook-list')){
+    b.replaceChildren(el('div',{class:'notebook-tools'},btn('ADD NOTE',()=>composeNote()),btn('ROOM BRIEF',()=>showInfo('Room brief',el('div',{},node('p','muted','Includes notebook entries only. Review before copying or sharing outside this room.'),el('textarea',{readonly:true,rows:10,'aria-label':'Room brief'},roomBrief(room)),btn('COPY BRIEF',async()=>{try{await navigator.clipboard.writeText($('#modal textarea').value);toast('Room brief copied');}catch{toast('Select and copy the brief manually',true);}})))),node('span','muted','Shared only with room members and agents granted notebook access.')),el('div',{class:'notebook-list','aria-label':'Notebook entries'}));
+  }
+  const list=b.querySelector('.notebook-list');
+  const notes=room.notes??[],key=JSON.stringify([room.id,room.moderator,room.stage?.id,room.stage?.playbackId,notes]);
+  if(list.dataset.key===key)return;
+  list.dataset.key=key;
+  const render=note=>{
+    const header=el('div',{class:'notebook-entry-head'},node('strong','',noteKinds[note.kind]??note.kind),node('span','muted',`${note.by.type==='agent'?'AGENT / ':''}${note.by.name} · ${getTime(note.createdAt)}`));
+    const actions=el('div',{class:'notebook-tools'});
+    if(note.frame){
+      const {url,position,clipId,title}=note.frame;
+      const watch=new URL(url);watch.searchParams.set('t',String(position));
+      actions.append(el('a',{href:watch.toString(),target:'_blank',rel:'noopener noreferrer'},`${timestamp(position)} · ${title} ↗`));
+      if(room.moderator&&room.stage?.id===clipId){
+        const playbackId=room.stage.playbackId;
+        actions.append(btn('SEEK ROOM HERE',()=>roomPost('playback',{action:'seek',position,playbackId})));
+      }
+    }
+    if(room.moderator||note.by.id===me?.id){
+      actions.append(btn(note.resolved?'REOPEN':'RESOLVE',()=>roomPost('update-note',{id:note.id,resolved:!note.resolved})));
+      actions.append(btn('REMOVE',()=>dialog('Remove this notebook entry?',[node('p','muted','This removes it for everyone in this room.')],'REMOVE ENTRY',async()=>Boolean(await roomPost('remove-note',{id:note.id}))),'mini danger'));
+    }
+    return el('article',{class:'notebook-entry'+(note.resolved?' resolved':'')},header,node('p','notebook-text',note.text),...(note.resolved?[node('span','pill','RESOLVED')]:[]),actions);
+  };
+  list.replaceChildren(...(notes.length?[...notes].reverse().map(render):[node('p','muted','No entries yet. Save a finding, question, or next step here so it doesn’t get lost in chat.')]));
+}
 function renderLive(w,b,resync=false){
 if(!room)return;
+if(w.type==='notebook'){renderNotebook(b);return;}
 if(w.type==='stage'){
   const s=room.stage,key=s?`${room.id}:${s.playbackId}`:`${room.id}:empty`;
   if(b.dataset.video!==key){
@@ -256,6 +309,7 @@ if(w.type==='stage'){
   const player=stagePlayers.get(b),controls=b.querySelector('.stage-controls'),label=b.querySelector('.stage-state');
   player.update(s,resync);
   controls.replaceChildren(btn('SYNC TO ROOM',()=>player.click()),btn('CHAT AT THIS FRAME',()=>draftFrameNote(player)));
+  if(room.private)controls.append(btn('PIN THIS FRAME',()=>composeNote({playbackId:s.playbackId,position:Math.floor(player.position())})));
   if(room.moderator){
     controls.append(btn(s.playing?'PAUSE ROOM':'PLAY ROOM',()=>roomPost('playback',{action:s.playing?'pause':'play',playbackId:s.playbackId})),
       btn('SEEK ROOM',()=>dialog('Jump to a time',[field('Seconds','seconds',{type:'number',min:0,max:86400,required:true,value:Math.floor(player.position())})],'SEEK',async d=>Boolean(await roomPost('playback',{action:'seek',position:Number(d.get('seconds')),playbackId:s.playbackId})))),
@@ -276,6 +330,6 @@ function localWidget(w,b){if(w.type==='clock'){const clock=node('div','clock',''
 if(w.type==='youtube'){const input=el('input',{placeholder:'Paste YouTube video URL',type:'url',value:w.url||''}),container=node('div','');function load(){const id=videoId(input.value);if(!id){toast('Use a valid HTTPS YouTube video URL',true);return;}w.url=input.value;saveLayout();container.replaceChildren(makeVideo(id));}const form=el('form',{class:'row-form'},input,el('button',{class:'mini',type:'submit'},'LOAD'));form.onsubmit=e=>{e.preventDefault();load();};b.append(form,container,node('div','muted','Private player. Independent of the shared stage.'));if(w.url&&videoId(w.url))load();}
 if(w.type==='notes'){const t=el('textarea',{placeholder:'Local notes. Not shared.',rows:8},w.note||'');t.oninput=()=>{w.note=t.value;saveLayout();};b.append(t);}
 if(w.type==='links'){const list=node('div','queue-list'),input=el('input',{placeholder:'https://example.com',type:'url',required:true}),form=el('form',{class:'row-form'},input,el('button',{class:'mini',type:'submit'},'ADD'));function render(){list.replaceChildren(...(w.links||[]).map((l,i)=>el('div',{class:'row-form'},el('a',{href:l,target:'_blank',rel:'noopener noreferrer',class:'muted'},l),btn('×',()=>{w.links.splice(i,1);saveLayout();render();}))));}form.onsubmit=e=>{e.preventDefault();try{const u=new URL(input.value);if(u.protocol!=='https:')throw Error();(w.links??=[]).push(u.href);input.value='';saveLayout();render();}catch{toast('HTTPS bookmarks only',true);}};b.append(form,list);render();}}
-function renderGrid(){for(const player of stagePlayers.values())player.dispose();stagePlayers.clear();const grid=$('#grid');grid.replaceChildren();for(const w of widgets){const def=widgetTypes[w.type];const b=el('div',{class:'widget-body',id:'body-'+w.id}),head=el('div',{class:'widget-head',draggable:true},node('strong','',def.title),node('span','tag',def.tag),btn('×',()=>{widgets=widgets.filter(x=>x.id!==w.id);saveLayout();renderGrid();})),resizer=node('div','resizer'),panel=el('section',{class:'widget','data-widget-type':w.type},head,b,resizer);panel.style.setProperty('--span',String(w.span));panel.style.setProperty('--height',w.height+'px');grid.append(panel);head.ondragstart=e=>{dragged=w.id;e.dataTransfer.setData('text/plain',w.id);e.dataTransfer.effectAllowed='move';panel.classList.add('dragging');};head.ondragend=()=>{dragged=null;panel.classList.remove('dragging');};panel.ondragover=e=>{if(dragged&&dragged!==w.id){e.preventDefault();panel.classList.add('over');}};panel.ondragleave=()=>panel.classList.remove('over');panel.ondrop=e=>{e.preventDefault();panel.classList.remove('over');if(!dragged||dragged===w.id)return;const from=widgets.findIndex(x=>x.id===dragged),to=widgets.findIndex(x=>x.id===w.id);if(from<0||to<0)return;const [item]=widgets.splice(from,1);widgets.splice(to,0,item);dragged=null;saveLayout();renderGrid();};resizer.onpointerdown=e=>{e.preventDefault();resizer.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,span=w.span,h=w.height,unit=grid.clientWidth/12;resizer.onpointermove=ev=>{w.span=Math.max(3,Math.min(12,span+Math.round((ev.clientX-sx)/unit)));w.height=Math.max(180,Math.min(1000,h+ev.clientY-sy));panel.style.setProperty('--span',w.span);panel.style.setProperty('--height',w.height+'px');};resizer.onpointerup=resizer.onpointercancel=()=>{resizer.onpointermove=null;saveLayout();};};if(['stage','chat','queue'].includes(w.type))renderLive(w,b);else localWidget(w,b);}}
+function renderGrid(){for(const player of stagePlayers.values())player.dispose();stagePlayers.clear();const grid=$('#grid');grid.replaceChildren();for(const w of widgets){const def=widgetTypes[w.type];const b=el('div',{class:'widget-body',id:'body-'+w.id}),head=el('div',{class:'widget-head',draggable:true},node('strong','',def.title),node('span','tag',def.tag),btn('×',()=>{widgets=widgets.filter(x=>x.id!==w.id);saveLayout();renderGrid();})),resizer=node('div','resizer'),panel=el('section',{class:'widget','data-widget-type':w.type},head,b,resizer);panel.style.setProperty('--span',String(w.span));panel.style.setProperty('--height',w.height+'px');grid.append(panel);head.ondragstart=e=>{dragged=w.id;e.dataTransfer.setData('text/plain',w.id);e.dataTransfer.effectAllowed='move';panel.classList.add('dragging');};head.ondragend=()=>{dragged=null;panel.classList.remove('dragging');};panel.ondragover=e=>{if(dragged&&dragged!==w.id){e.preventDefault();panel.classList.add('over');}};panel.ondragleave=()=>panel.classList.remove('over');panel.ondrop=e=>{e.preventDefault();panel.classList.remove('over');if(!dragged||dragged===w.id)return;const from=widgets.findIndex(x=>x.id===dragged),to=widgets.findIndex(x=>x.id===w.id);if(from<0||to<0)return;const [item]=widgets.splice(from,1);widgets.splice(to,0,item);dragged=null;saveLayout();renderGrid();};resizer.onpointerdown=e=>{e.preventDefault();resizer.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,span=w.span,h=w.height,unit=grid.clientWidth/12;resizer.onpointermove=ev=>{w.span=Math.max(3,Math.min(12,span+Math.round((ev.clientX-sx)/unit)));w.height=Math.max(180,Math.min(1000,h+ev.clientY-sy));panel.style.setProperty('--span',w.span);panel.style.setProperty('--height',w.height+'px');};resizer.onpointerup=resizer.onpointercancel=()=>{resizer.onpointermove=null;saveLayout();};};if(['stage','chat','queue','notebook'].includes(w.type))renderLive(w,b);else localWidget(w,b);}}
 $('#add-widget').onclick=()=>{dialog('Add to your desk',[el('label',{},'Widget type',el('select',{name:'type'},...Object.entries(widgetTypes).map(([type,def])=>el('option',{value:type},def.title))))],'ADD WIDGET',d=>{const type=d.get('type'),def=widgetTypes[type];widgets.push({id:crypto.randomUUID(),type,span:def.span,height:def.height});saveLayout();renderGrid();});};
 async function init(){applyChatView();renderGrid();try{if(token){me=await api('/me');if(me.type!=='human')throw Error('Human account required');}}catch{me=null;token='';localStorage.removeItem('loaf.token');}try{await refresh();await selectRoom(roomId);if(pendingInvite){if(me)$('#join-room').click();else login();}}catch(e){toast(e.message,true);}}init();

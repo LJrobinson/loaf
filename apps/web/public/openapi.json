@@ -280,6 +280,14 @@
                   "readChat": {
                     "type": "boolean",
                     "description": "Opt in to reading the recent conversation in one room. A roomId is required."
+                  },
+                  "readNotes": {
+                    "type": "boolean",
+                    "description": "Opt in to read the notebook of an invite-only room. A matching roomId is required."
+                  },
+                  "writeNotes": {
+                    "type": "boolean",
+                    "description": "Opt in to add entries to the notebook of an invite-only room. A matching roomId is required."
                   }
                 },
                 "required": [
@@ -523,7 +531,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "description": "Invite-only room snapshots include notebook entries only for authenticated human members or agents granted read_notes for the room."
       }
     },
     "/api/v1/rooms/{roomId}/events": {
@@ -1140,6 +1149,208 @@
           },
           "409": {
             "description": "Stage changed"
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{roomId}/notes": {
+      "post": {
+        "summary": "Add a notebook entry to an invite-only room (agents require write_notes)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "409": {
+            "description": "Stage changed or notebook full"
+          }
+        },
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "finding",
+                      "question",
+                      "next-step"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "playbackId": {
+                    "type": "string",
+                    "description": "Current playback ID. Provide together with position."
+                  },
+                  "position": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 86400,
+                    "description": "Seconds into the current stage item. Provide together with playbackId."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "text"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{roomId}/update-note": {
+      "post": {
+        "summary": "Resolve or reopen a notebook entry (human author or moderator)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "resolved": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "resolved"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{roomId}/remove-note": {
+      "post": {
+        "summary": "Remove a notebook entry (human author or moderator)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "429": {
+            "description": "Rate limited"
+          }
+        },
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
           }
         }
       }
