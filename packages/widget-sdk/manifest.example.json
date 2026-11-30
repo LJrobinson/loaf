@@ -1,0 +1,1 @@
+{"manifestVersion":1,"id":"loaf.youtube","name":"YouTube Player","version":"0.1.0","type":"media","permissions":["embed:youtube"],"multipleInstances":true,"defaultSize":{"columns":6,"height":390},"minimumSize":{"columns":3,"height":180}}

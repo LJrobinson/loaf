@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api/v1/agents
+Disallow: /api/v1/me
+Disallow: /api/v1/session
+Disallow: /mcp
