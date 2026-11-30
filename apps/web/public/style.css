@@ -24,3 +24,52 @@
  .ticker .ticker-group{width:100%;min-width:0;flex-wrap:wrap;justify-content:center}
  .ticker-item{flex:0 0 auto;white-space:normal;padding:6px 12px}
 }
+
+/* AIM-inspired agent buddy list. Status is always labeled as well as colored. */
+.agent-monitor-link{color:var(--green)}
+.agent-sidebar-entry{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.agent-presence{display:inline-flex;align-items:center;gap:6px;font:700 10px/1.35 ui-monospace,monospace;color:var(--muted)}
+.agent-presence.active{color:var(--green)}
+.agent-presence.away{color:#f0cc72}
+.agent-presence-dot{background:currentColor;width:7px;height:7px;border-radius:50%;flex:none}
+.agent-presence.never .agent-presence-dot{background:transparent;border:1px solid currentColor}
+.agent-monitor-body{display:grid;gap:10px;margin-block:12px;max-height:52vh;overflow:auto}
+.agent-card{border:1px solid var(--line);background:#111218;padding:12px;min-width:0;overflow-wrap:anywhere}
+.agent-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.agent-card p{margin:6px 0;font-size:12px}
+.agent-activity{list-style:none;padding:0;margin:10px 0}
+.agent-activity li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;border-top:1px solid var(--line);padding:5px 0;font-size:12px}
+.agent-activity time{color:var(--muted)}
+
+#room-filter{display:block;width:100%;min-width:0;margin:0 0 8px;padding:6px;font-size:12px}
+.room-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+
+.chat-view-label{display:flex;align-items:center;gap:8px;font:700 10px ui-monospace,monospace;color:var(--muted)}
+.chat-view-label select{width:auto;padding:6px}
+#grid[data-chat-view="off"] [data-widget-type="chat"]{display:none}
+#grid[data-chat-view="ticker"] [data-widget-type="chat"] .messages{display:none}
+#grid[data-chat-view="ticker"] [data-widget-type="chat"]{--height:88px!important}
+.stage-crawl:not([hidden]){display:flex;gap:10px;align-items:center;padding:6px 8px;background:#151d13;border-block:1px solid #baff4555}
+.stage-crawl-label{color:var(--green);font:700 10px ui-monospace,monospace;flex:none}
+.stage-crawl-window{min-width:0;flex:1;overflow:hidden;container-type:inline-size}
+.stage-crawl-track{display:flex;width:max-content;animation:ticker-scroll 24s linear infinite}
+.stage-crawl-group{display:flex;flex:none;min-width:100vw;min-width:100cqw;justify-content:space-around;gap:26px;padding-inline:13px}
+.stage-crawl-item{display:inline-flex;gap:8px;font-size:12px}
+.stage-crawl-item span{display:block;max-width:min(360px,55vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.stage-crawl-item b{color:var(--purple)}
+.stage-crawl:hover .stage-crawl-track,.stage-crawl:focus .stage-crawl-track{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+ .stage-crawl-track{animation:none;width:100%}
+ .stage-crawl-group{min-width:0;width:100%;flex-wrap:wrap;justify-content:flex-start}
+ .stage-crawl-group[aria-hidden="true"]{display:none}
+}
+
+.signal-list{display:grid;gap:8px;max-height:50vh;overflow:auto;margin-top:12px}
+.signal-card{display:grid;gap:4px}
+.signal-card .mini{justify-self:start;margin-top:5px}
+.signal-card time,.signal-votes{font-size:11px}
+.clip-vote[aria-pressed="true"]{border-color:var(--green);color:var(--green)}
+
+.room-tools [hidden],.stage-crawl[hidden]{display:none}
+.stage-watch-link{color:var(--purple);font-size:11px}
+.stage-watch-link:hover{text-decoration:underline}
