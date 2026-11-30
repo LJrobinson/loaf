@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LOAF Alpha API",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Local alpha. Bearer tokens are credentials. All stage submissions require approval."
   },
   "servers": [
@@ -272,6 +272,10 @@
                   },
                   "chat": {
                     "type": "boolean"
+                  },
+                  "roomId": {
+                    "type": "string",
+                    "description": "If supplied, this token can only access the selected room."
                   }
                 },
                 "required": [
@@ -835,6 +839,9 @@
           },
           "429": {
             "description": "Rate limited"
+          },
+          "409": {
+            "description": "No current stage item or stale playback ID"
           }
         },
         "parameters": [
@@ -854,16 +861,43 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "playing": {
-                    "type": "boolean"
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "play",
+                      "pause",
+                      "seek"
+                    ]
+                  },
+                  "playbackId": {
+                    "type": "string",
+                    "description": "Current stage instance ID"
                   },
                   "position": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 86400
                   }
                 },
                 "required": [
-                  "playing",
-                  "position"
+                  "action",
+                  "playbackId"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "action": {
+                          "const": "seek"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "position"
+                      ]
+                    }
+                  }
                 ]
               }
             }
