@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LOAF Alpha API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Local alpha. Bearer tokens are credentials. All stage submissions require approval."
   },
   "servers": [
@@ -200,7 +200,7 @@
     },
     "/api/v1/agents": {
       "get": {
-        "summary": "List owned agents",
+        "summary": "List owned agents with recent activity and presence",
         "security": [
           {
             "bearer": []
@@ -208,7 +208,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response"
+            "description": "Owner-only list including status, lastSeen, and bounded recentActivity; no token or token hash"
           },
           "201": {
             "description": "Created"
@@ -276,6 +276,10 @@
                   "roomId": {
                     "type": "string",
                     "description": "If supplied, this token can only access the selected room."
+                  },
+                  "readChat": {
+                    "type": "boolean",
+                    "description": "Opt in to reading the recent conversation in one room. A roomId is required."
                   }
                 },
                 "required": [
@@ -361,7 +365,18 @@
           "429": {
             "description": "Rate limited"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Return only public rooms matching this exact tag",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       },
       "post": {
         "summary": "Create a moderated room",
@@ -962,6 +977,169 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "summary": "List public Signal Feed events",
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Optional host-published topic tag",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "recent (default), or top for clips sorted by net human vote",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 30 room openings or approved clips with aggregate scores, excluding all private activity"
+          },
+          "400": {
+            "description": "Invalid tag or sort"
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{roomId}/tags": {
+      "post": {
+        "summary": "Publish or replace public room tags (host only)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tags": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 25
+                    }
+                  }
+                },
+                "required": [
+                  "tags"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated room snapshot"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Room not found"
+          },
+          "409": {
+            "description": "Stage changed"
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{roomId}/vote": {
+      "post": {
+        "summary": "Set or undo your human vote on the current clip",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "playbackId": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "integer",
+                    "enum": [
+                      -1,
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "playbackId",
+                  "value"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated stage includes the viewer’s own vote and aggregate totals"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Room not found"
+          },
+          "409": {
+            "description": "Stage changed"
           }
         }
       }

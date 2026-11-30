@@ -1,4 +1,16 @@
 let youtubeAPI;
+export function youtubeErrorMessage(code) {
+  const message = {
+    2: 'Invalid video ID or player parameters.',
+    5: 'The browser could not play this video.',
+    100: 'The video is missing, private, or removed.',
+    101: 'The owner does not allow this video to play in embeds.',
+    150: 'The owner does not allow this video to play in embeds.',
+    153: 'YouTube did not receive the required player referral information.',
+  }[code] ?? 'YouTube could not play this video in the stage.';
+  return 'YouTube'+(Number.isInteger(code)?' '+code:'')+': '+message;
+}
+
 function loadAPI() {
   if (globalThis.YT?.Player) return Promise.resolve(globalThis.YT);
   return youtubeAPI ??= new Promise((resolve, reject) => {
@@ -48,7 +60,7 @@ export function createStagePlayer(frame, setStatus) {
       player = new YT.Player(frame, { events: {
         onReady: () => { if (closed) return; ready = true; setStatus(''); sync(true); },
         onAutoplayBlocked: () => { if (closed) return; blocked = true; setStatus('Click Sync to room to allow playback.'); },
-        onError: () => { if (closed) return; ready = false; setStatus('YouTube could not embed this video. Try a different link.'); },
+        onError: event => { if (closed) return; ready = false; setStatus(youtubeErrorMessage(event.data)); },
         onStateChange: event => { if (!closed && event.data === 1) setStatus(''); },
       } });
     }).catch(() => {
